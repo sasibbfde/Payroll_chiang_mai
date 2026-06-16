@@ -156,6 +156,7 @@ tbody tr:hover td{background:rgba(255,255,255,.025)}
     <button class="nav-btn" onclick="nav('location',this)">By Location</button>
     <button class="nav-btn" onclick="nav('monthly',this)">Monthly</button>
     <button class="nav-btn" onclick="nav('employees',this)">Employees</button>
+    <button class="nav-btn" onclick="nav('empmonthly',this)">Emp Monthly</button>
     <button class="nav-btn" onclick="nav('positions',this)">Positions</button>
     <button class="nav-btn" onclick="nav('sales',this)">Sales & %</button>
     <button class="nav-btn" onclick="nav('matrix',this)">Matrix</button>
@@ -168,7 +169,8 @@ tbody tr:hover td{background:rgba(255,255,255,.025)}
   <div class="sb-item act" onclick="nav('overview',this)" id="sb-overview"><div class="sb-dot"></div>Overview</div>
   <div class="sb-item" onclick="nav('location',this)" id="sb-location"><div class="sb-dot"></div>By Location</div>
   <div class="sb-item" onclick="nav('monthly',this)" id="sb-monthly"><div class="sb-dot"></div>Monthly View</div>
-  <div class="sb-item" onclick="nav('employees',this)" id="sb-employees"><div class="sb-dot"></div>Employees</div>
+  <div class="sb-item" onclick="nav('employees',this)" id="sb-employees"><div class="sb-dot"></div>Employees (Raw)</div>
+  <div class="sb-item" onclick="nav('empmonthly',this)" id="sb-empmonthly"><div class="sb-dot"></div>Employees Monthly</div>
   <div class="sb-item" onclick="nav('positions',this)" id="sb-positions"><div class="sb-dot"></div>Positions</div>
   <div class="sb-lbl">Sales</div>
   <div class="sb-item" onclick="nav('sales',this)" id="sb-sales"><div class="sb-dot"></div>Sales & Payroll %</div>
@@ -321,7 +323,119 @@ tbody tr:hover td{background:rgba(255,255,255,.025)}
   </div>
 </div>
 
-<!-- ═══ POSITIONS ═══ -->
+<!-- ═══ EMPLOYEES MONTHLY (combined periods) ═══ -->
+<div class="page" id="page-empmonthly">
+  <div class="ph">
+    <div><div class="pt">Employee Monthly Pay</div><div class="ps">Both periods combined per month · cash &amp; cheque breakdown side by side</div></div>
+  </div>
+  <div class="filter-bar">
+    <label>Search</label>
+    <input class="finp" id="em-search" placeholder="Name or role…" oninput="buildEmpMonthly()">
+    <div class="filter-sep"></div>
+    <label>Location</label>
+    <select class="fsel" id="em-loc" onchange="buildEmpMonthly()"><option value="">All locations</option></select>
+    <div class="filter-sep"></div>
+    <label>Month</label>
+    <select class="fsel" id="em-month" onchange="buildEmpMonthly()"><option value="">All months</option></select>
+    <div class="filter-sep"></div>
+    <label>Position</label>
+    <select class="fsel" id="em-pos" onchange="buildEmpMonthly()">
+      <option value="">All positions</option><option>Front</option><option>Chef</option><option>Drier</option><option>Manager</option>
+    </select>
+    <div class="filter-sep"></div>
+    <label>Role</label>
+    <select class="fsel" id="em-role" onchange="buildEmpMonthly()"><option value="">All roles</option></select>
+    <div class="filter-sep"></div>
+    <label>Pay type</label>
+    <select class="fsel" id="em-paytype" onchange="buildEmpMonthly()">
+      <option value="">All</option>
+      <option value="cash">Has cash</option>
+      <option value="cheque">Has cheque</option>
+      <option value="both">Has both</option>
+    </select>
+    <div class="filter-sep"></div>
+    <label>Sort</label>
+    <select class="fsel" id="em-sort" onchange="buildEmpMonthly()">
+      <option value="total-desc">Total ↓</option>
+      <option value="total-asc">Total ↑</option>
+      <option value="name-asc">Name A→Z</option>
+      <option value="name-desc">Name Z→A</option>
+      <option value="cash-desc">Cash ↓</option>
+      <option value="cheque-desc">Cheque ↓</option>
+    </select>
+    <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;height:30px" onclick="resetFilters('em')">Reset</button>
+    <span class="filter-count" id="em-count"></span>
+  </div>
+
+  <!-- Stat cards -->
+  <div class="sg-5" id="em-stats"></div>
+
+  <!-- Charts row -->
+  <div class="g2">
+    <div class="pn">
+      <div class="pn-h"><div class="pn-ht">Top 10 earners (month total)</div></div>
+      <div class="pn-b"><div class="ch-wrap" style="height:220px"><canvas id="ch-em-top"></canvas></div></div>
+    </div>
+    <div class="pn">
+      <div class="pn-h">
+        <div class="pn-ht">Cash vs Cheque split</div>
+        <div style="display:flex;gap:12px">
+          <div class="leg"><div class="leg-dot" style="background:#3BBFB0"></div>Cheque</div>
+          <div class="leg"><div class="leg-dot" style="background:#DBA84E"></div>Cash</div>
+        </div>
+      </div>
+      <div class="pn-b"><div class="ch-wrap" style="height:220px"><canvas id="ch-em-split"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- Main table -->
+  <div class="pn">
+    <div class="pn-h">
+      <div>
+        <div class="pn-ht">Monthly employee breakdown</div>
+        <div class="pn-hs">Each row = one employee for one month · 1–15 and 16–End combined</div>
+      </div>
+    </div>
+    <!-- Column legend -->
+    <div style="display:flex;gap:20px;padding:8px 14px;background:rgba(255,255,255,.02);border-bottom:1px solid var(--bdr);flex-wrap:wrap">
+      <div style="font-size:10px;color:var(--t3)">
+        <span style="color:var(--gold2);font-weight:600">Cash cols</span> = Cash pay per period &amp; total
+      </div>
+      <div style="font-size:10px;color:var(--t3)">
+        <span style="color:var(--teal3);font-weight:600">Cheque cols</span> = Cheque pay per period &amp; total
+      </div>
+      <div style="font-size:10px;color:var(--t3)">
+        <span style="color:var(--t1);font-weight:600">Month Total</span> = Cash + Cheque across both periods
+      </div>
+    </div>
+    <div class="tw">
+      <table id="t-empmonthly">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Position</th>
+            <th>Location</th>
+            <th>Month</th>
+            <th class="num">Rate</th>
+            <th class="num" style="background:rgba(219,168,78,.08);color:var(--gold2)">1–15 Cash</th>
+            <th class="num" style="background:rgba(59,191,176,.08);color:var(--teal3)">1–15 Cheque</th>
+            <th class="num" style="background:rgba(219,168,78,.08);color:var(--gold2)">16–End Cash</th>
+            <th class="num" style="background:rgba(59,191,176,.08);color:var(--teal3)">16–End Cheque</th>
+            <th class="num" style="color:var(--gold2)">Total Cash</th>
+            <th class="num" style="color:var(--teal3)">Total Cheque</th>
+            <th class="num" style="background:rgba(255,255,255,.04)">Month Total</th>
+          </tr>
+        </thead>
+        <tbody id="t-empmonthly-body"></tbody>
+      </table>
+    </div>
+    <div class="pag" id="em-pag"></div>
+  </div>
+</div>
+
+
 <div class="page" id="page-positions">
   <div class="ph"><div><div class="pt">Position Analysis</div><div class="ps">Front · Chef · Drier · Manager across all locations</div></div></div>
   <div class="filter-bar">
@@ -349,7 +463,10 @@ tbody tr:hover td{background:rgba(255,255,255,.025)}
 
 <!-- ═══ SALES ═══ -->
 <div class="page" id="page-sales">
-  <div class="ph"><div><div class="pt">Sales & Payroll %</div><div class="ps">Target: <span style="color:var(--teal3)">25–35%</span> payroll of sales per location</div></div></div>
+  <div class="ph">
+    <div><div class="pt">Sales & Payroll %</div><div class="ps">Target: <span style="color:var(--teal3)">25–35%</span> payroll of sales per location</div></div>
+    <button class="btn btn-teal" onclick="getShareableLink()" title="Copies a link with all your sales data embedded — share with anyone">🔗 Copy shareable link</button>
+  </div>
   <div class="pn" style="margin-bottom:14px">
     <div class="pn-h">
       <div><div class="pn-ht">Add / Edit sales figure</div><div class="pn-hs">Enter actual sales per location per month · figures saved for this session</div></div>
@@ -511,7 +628,7 @@ function nav(id,el){
   setTimeout(()=>buildPage(id),20);
 }
 function buildPage(id){
-  ({overview:buildOverview,location:buildLocation,monthly:buildMonthly,employees:buildEmployees,positions:buildPositions,sales:buildSales,matrix:buildMatrix})[id]?.();
+  ({overview:buildOverview,location:buildLocation,monthly:buildMonthly,employees:buildEmployees,empmonthly:buildEmpMonthly,positions:buildPositions,sales:buildSales,matrix:buildMatrix})[id]?.();
 }
 
 function resetFilters(prefix){
@@ -923,6 +1040,7 @@ function saveSales(){
   if(isEdit)SALES[idx]=entry;else SALES.push(entry);
   clearSalesForm();
   toast(`${isEdit?'Updated':'Saved'}: ${loc} · ${month} = ${$m(sales)}`,'ok');
+  saveSalesURL();
   buildSales();
 }
 function editSales(month,loc){
@@ -935,7 +1053,9 @@ function editSales(month,loc){
 }
 function deleteSales(month,loc){
   SALES=SALES.filter(s=>!(s.month===month&&s.loc===loc));
-  toast(`Removed: ${loc} · ${month}`,'inf');buildSales();
+  toast(`Removed: ${loc} · ${month}`,'inf');
+  saveSalesURL();
+  buildSales();
 }
 
 // Bulk entry grid
@@ -981,6 +1101,7 @@ function saveBulk(){
   });
   if(saved===0){toast('No sales amounts entered','err');return;}
   toast(`Saved ${saved} sales figures for ${month}`,'ok');
+  saveSalesURL();
   buildSales();buildBulkGrid();
 }
 
@@ -1082,7 +1203,198 @@ function buildMatrix(){
   mkChart('ch-mat-pos','doughnut',POSITIONS,[{data:posD,backgroundColor:[C.teal3+'CC',C.gold2+'CC',C.blue2+'CC',C.purple+'CC'],borderWidth:0}],{legend:true,extra:{scales:{}}});
 }
 
-document.addEventListener('DOMContentLoaded',init);
+// ═══ URL HASH PERSISTENCE FOR SALES ═══
+// Sales data is encoded in the URL hash so shared links carry the data.
+// ═══════════════════════════════════════════
+// URL DATA LOADING — reads #data= or legacy #sales=
+// Supports: {sales:[], newmonths:{month:{loc:{...}}}, employees:[]}
+// ═══════════════════════════════════════════
+function loadFromURL(){
+  try{
+    const hash=window.location.hash;
+    if(!hash)return;
+    let payload=null;
+    if(hash.includes('data=')){
+      const enc=hash.split('data=')[1];
+      if(enc)payload=JSON.parse(atob(enc));
+    }else if(hash.includes('sales=')){
+      const enc=hash.split('sales=')[1];
+      if(enc)payload={sales:JSON.parse(atob(enc))};
+    }
+    if(!payload)return;
+    const msgs=[];
+    if(payload.sales&&Array.isArray(payload.sales)){SALES=payload.sales;msgs.push(payload.sales.length+' sales figures');}
+    if(payload.newmonths&&typeof payload.newmonths==='object'){
+      Object.entries(payload.newmonths).forEach(([month,locData])=>{
+        let added=false;
+        Object.entries(locData).forEach(([loc,posData])=>{
+          if(RAW[loc]&&RAW[loc].months){
+            RAW[loc].months[month]=posData;
+            POSITIONS.forEach(p=>{
+              if(!RAW[loc].annual[p])RAW[loc].annual[p]={cash:0,cheque:0,total:0};
+              RAW[loc].annual[p].cash=Object.values(RAW[loc].months).reduce((s,m)=>s+(m[p]?.cash||0),0);
+              RAW[loc].annual[p].cheque=Object.values(RAW[loc].months).reduce((s,m)=>s+(m[p]?.cheque||0),0);
+              RAW[loc].annual[p].total=Object.values(RAW[loc].months).reduce((s,m)=>s+(m[p]?.total||0),0);
+            });
+            RAW[loc].annual.Total.cash=Object.values(RAW[loc].months).reduce((s,m)=>s+(m.Total?.cash||0),0);
+            RAW[loc].annual.Total.cheque=Object.values(RAW[loc].months).reduce((s,m)=>s+(m.Total?.cheque||0),0);
+            RAW[loc].annual.Total.total=Object.values(RAW[loc].months).reduce((s,m)=>s+(m.Total?.total||0),0);
+            added=true;
+          }
+        });
+        if(added&&!A_MONTHS.includes(month)){A_MONTHS.push(month);msgs.push('new month: '+month);}
+      });
+    }
+    if(payload.employees&&Array.isArray(payload.employees)){
+      const nL=[...new Set(payload.employees.map(r=>r.loc))];
+      const nM=[...new Set(payload.employees.map(r=>r.month))];
+      const filtered=EMP_DATA.filter(r=>!(nL.includes(r.loc)&&nM.includes(r.month)));
+      EMP_DATA.length=0;EMP_DATA.push(...payload.employees,...filtered);
+      msgs.push(payload.employees.length+' employee records');
+    }
+    if(msgs.length){
+      const b=document.createElement('div');
+      b.style.cssText='position:fixed;top:58px;right:14px;background:rgba(23,123,110,.25);border:1px solid rgba(59,191,176,.3);color:var(--teal3);border-radius:8px;padding:9px 14px;font-size:11px;font-weight:600;z-index:500;display:flex;align-items:center;gap:8px;max-width:360px';
+      b.innerHTML='📊 Loaded: '+msgs.join(' · ')+' <span style="cursor:pointer;opacity:.5;margin-left:6px" onclick="this.parentElement.remove()">✕</span>';
+      document.body.appendChild(b);
+      setTimeout(()=>{if(b.parentElement)b.remove();},7000);
+      if($('page-sales')?.classList.contains('act'))buildSales();
+    }
+  }catch(e){console.warn('URL data load error:',e);}
+}
+
+function saveSalesURL(){
+  try{
+    if(!SALES.length){history.replaceState(null,'',window.location.pathname+window.location.search);return;}
+    const enc=btoa(JSON.stringify({sales:SALES}));
+    history.replaceState(null,'',window.location.pathname+window.location.search+'#data='+enc);
+  }catch(e){}
+}
+
+function getShareableLink(){
+  if(!SALES.length){toast('Add sales figures first, then copy the link','err');return;}
+  saveSalesURL();
+  const url=window.location.href;
+  navigator.clipboard.writeText(url)
+    .then(()=>toast('Shareable link copied!','ok'))
+    .catch(()=>prompt('Copy this link:',url));
+}
+
+// ═══════════════════════════════════════════
+// EMPLOYEE MONTHLY — merged both periods
+// ═══════════════════════════════════════════
+function getMergedEmpData(){
+  const map={};
+  EMP_DATA.forEach(r=>{
+    const key=r.name+'||'+r.loc+'||'+r.month;
+    if(!map[key])map[key]={name:r.name,loc:r.loc,month:r.month,position:r.position,role:r.role,rate:r.rate,cashP1:0,chqP1:0,cashP2:0,chqP2:0};
+    const m=map[key];
+    if(!m.rate&&r.rate)m.rate=r.rate;
+    if(r.period==='1-15'){m.cashP1+=r.cashPay;m.chqP1+=r.chqPay;}
+    else{m.cashP2+=r.cashPay;m.chqP2+=r.chqPay;}
+  });
+  return Object.values(map).map(m=>({...m,
+    totalCash:+(m.cashP1+m.cashP2).toFixed(2),
+    totalChq:+(m.chqP1+m.chqP2).toFixed(2),
+    total:+(m.cashP1+m.cashP2+m.chqP1+m.chqP2).toFixed(2),
+    cashP1:+m.cashP1.toFixed(2),chqP1:+m.chqP1.toFixed(2),
+    cashP2:+m.cashP2.toFixed(2),chqP2:+m.chqP2.toFixed(2)
+  }));
+}
+let EM_PAGE=0;const EM_PER=40;let EM_FILTERED=[];
+
+function buildEmpMonthly(){
+  const roleEl=$('em-role');
+  if(roleEl&&roleEl.options.length<=1){
+    const roles=[...new Set(EMP_DATA.map(r=>r.role).filter(r=>r&&r.trim()))].sort();
+    roleEl.innerHTML='<option value="">All roles</option>'+roles.map(r=>`<option>${r}</option>`).join('');
+  }
+  ['em-loc','em-month'].forEach(id=>{
+    const el=$(id);if(!el||el.options.length>1)return;
+    if(id==='em-loc')el.innerHTML+=LOCS.map(l=>`<option>${l}</option>`).join('');
+    if(id==='em-month')el.innerHTML+=A_MONTHS.map(m=>`<option>${m}</option>`).join('');
+  });
+  EM_PAGE=0;
+  const q=($('em-search')?.value||'').toLowerCase().trim();
+  const locF=$('em-loc')?.value||'',monF=$('em-month')?.value||'',posF=$('em-pos')?.value||'';
+  const rolF=$('em-role')?.value||'',ptF=$('em-paytype')?.value||'',srt=$('em-sort')?.value||'total-desc';
+  const merged=getMergedEmpData();
+  let d=merged.filter(r=>{
+    if(locF&&r.loc!==locF)return false;
+    if(monF&&r.month!==monF)return false;
+    if(posF&&r.position!==posF)return false;
+    if(rolF&&r.role!==rolF)return false;
+    if(ptF==='cash'&&r.totalCash<=0)return false;
+    if(ptF==='cheque'&&r.totalChq<=0)return false;
+    if(ptF==='both'&&(r.totalCash<=0||r.totalChq<=0))return false;
+    if(q&&!(r.name.toLowerCase().includes(q)||r.role.toLowerCase().includes(q)||r.loc.toLowerCase().includes(q)))return false;
+    return true;
+  });
+  const [sf,sd]=srt.split('-');
+  d.sort((a,b)=>{
+    const av=sf==='name'?a.name:sf==='cash'?a.totalCash:sf==='cheque'?a.totalChq:a.total;
+    const bv=sf==='name'?b.name:sf==='cash'?b.totalCash:sf==='cheque'?b.totalChq:b.total;
+    if(sf==='name')return sd==='asc'?av.localeCompare(bv):bv.localeCompare(av);
+    return sd==='asc'?av-bv:bv-av;
+  });
+  EM_FILTERED=d;
+  const cnt=$('em-count');if(cnt)cnt.textContent=`${d.length} records · ${new Set(d.map(r=>r.name)).size} employees`;
+  const tot=d.reduce((s,r)=>s+r.total,0),chq=d.reduce((s,r)=>s+r.totalChq,0),csh=d.reduce((s,r)=>s+r.totalCash,0);
+  const p1=d.reduce((s,r)=>s+r.cashP1+r.chqP1,0),p2=d.reduce((s,r)=>s+r.cashP2+r.chqP2,0);
+  $('em-stats').innerHTML=`
+    <div class="sc"><div class="sc-l">Records</div><div class="sc-v blue">${d.length}</div><div class="sc-d">${new Set(d.map(r=>r.name)).size} unique employees</div></div>
+    <div class="sc"><div class="sc-l">Total Pay</div><div class="sc-v gold">${$m(tot)}</div><div class="sc-d">Both periods combined</div></div>
+    <div class="sc"><div class="sc-l">Cheque Pay</div><div class="sc-v teal">${$m(chq)}</div><div class="sc-d">${$pct(chq,tot)} of total</div></div>
+    <div class="sc"><div class="sc-l">Cash Pay</div><div class="sc-v gold">${$m(csh)}</div><div class="sc-d">${$pct(csh,tot)} of total</div></div>
+    <div class="sc"><div class="sc-l">1st Half (1–15)</div><div class="sc-v blue">${$m(p1)}</div><div class="sc-d">${$pct(p1,tot)} of total</div></div>
+  `;
+  const etots={};d.forEach(r=>{etots[r.name]=(etots[r.name]||0)+r.total;});
+  const top10=Object.entries(etots).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  mkChart('ch-em-top','bar',top10.map(([n])=>n.split(',')[0].slice(0,15)),[{label:'Total',data:top10.map(([,v])=>v),backgroundColor:LOC_COLORS.map(c=>c+'BB'),borderRadius:4}],{extra:{indexAxis:'y',scales:{y:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#9B9590',font:{size:10}}},x:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#5C5750',font:{size:10},callback:v=>'$'+(v/1000).toFixed(0)+'k'}}}}});
+  mkChart('ch-em-split','doughnut',['Cheque','Cash'],[{data:[chq,csh],backgroundColor:[C.teal3+'CC',C.gold2+'CC'],borderWidth:0}],{legend:true,extra:{scales:{}}});
+  renderEMTable();
+}
+
+function renderEMTable(){
+  const d=EM_FILTERED,start=EM_PAGE*EM_PER,page=d.slice(start,start+EM_PER),totPgs=Math.ceil(d.length/EM_PER);
+  const fC=v=>v>0?`<span style="color:var(--gold2);font-family:var(--fm);font-size:11px">${$m2(v)}</span>`:'<span style="color:var(--t3);font-size:11px">—</span>';
+  const fQ=v=>v>0?`<span style="color:var(--teal3);font-family:var(--fm);font-size:11px">${$m2(v)}</span>`:'<span style="color:var(--t3);font-size:11px">—</span>';
+  let h='';
+  if(!page.length){h='<tr><td colspan="18"><div class="empty-state">No records match the current filters.</div></td></tr>';}
+  page.forEach((r,i)=>{
+    h+=`<tr style="${i%2?'background:rgba(255,255,255,.012)':''}">
+      <td style="color:var(--t3);font-size:11px">${start+i+1}</td>
+      <td style="font-weight:500;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis" title="${r.name}">${r.name}</td>
+      <td style="font-size:11px;color:var(--t2);white-space:nowrap">${r.role||'—'}</td>
+      <td>${posBadge(r.position)}</td>
+      <td style="font-size:11px;color:var(--t2)">${r.loc}</td>
+      <td style="font-size:11px;color:var(--t2)">${r.month.slice(0,3)}</td>
+      <td class="num" style="color:var(--t2);font-size:11px">${r.rate?'$'+r.rate.toFixed(2):'—'}</td>
+      <td style="background:rgba(219,168,78,.06);text-align:right;padding:6px 10px">${fC(r.cashP1)}</td>
+      <td style="background:rgba(59,191,176,.06);text-align:right;padding:6px 10px">${fQ(r.chqP1)}</td>
+      <td style="background:rgba(219,168,78,.06);text-align:right;padding:6px 10px">${fC(r.cashP2)}</td>
+      <td style="background:rgba(59,191,176,.06);text-align:right;padding:6px 10px">${fQ(r.chqP2)}</td>
+      <td class="num" style="color:var(--gold2);font-family:var(--fm)">${r.totalCash>0?$m2(r.totalCash):'—'}</td>
+      <td class="num" style="color:var(--teal3);font-family:var(--fm)">${r.totalChq>0?$m2(r.totalChq):'—'}</td>
+      <td class="num bv" style="background:rgba(255,255,255,.04)">${$m2(r.total)}</td>
+    </tr>`;
+  });
+  $('t-empmonthly-body').innerHTML=h;
+  let pag='';
+  if(totPgs>1){
+    pag+=`<button class="pg-btn" onclick="emPg(${EM_PAGE-1})" ${EM_PAGE===0?'disabled':''}>‹ Prev</button>`;
+    for(let i=Math.max(0,EM_PAGE-4);i<=Math.min(totPgs-1,EM_PAGE+4);i++)pag+=`<button class="pg-btn${i===EM_PAGE?' act':''}" onclick="emPg(${i})">${i+1}</button>`;
+    pag+=`<button class="pg-btn" onclick="emPg(${EM_PAGE+1})" ${EM_PAGE>=totPgs-1?'disabled':''}>Next ›</button>`;
+    pag+=`<span class="pg-info">${start+1}–${Math.min(start+EM_PER,d.length)} of ${d.length}</span>`;
+  }
+  $('em-pag').innerHTML=pag;
+}
+function emPg(p){EM_PAGE=p;renderEMTable();$('t-empmonthly').closest('.pn').scrollIntoView({behavior:'smooth',block:'nearest'});}
+
+document.addEventListener('DOMContentLoaded', function() {
+  init();
+  loadFromURL();
+});
 </script>
 </body>
 </html>
